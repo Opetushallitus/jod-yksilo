@@ -9,6 +9,14 @@ RUN :\
     && dnf -qy remove shadow-utils \
     && dnf -qy clean all
 
+# Telia RSA TLS Root CA v3 (used by api.ahtp.fi) is not yet in the Corretto truststore
+# The checksum is the certificate's SHA-256 fingerprint, since the file is DER
+ADD --link --checksum=sha256:d13db1294c45ebc6fc86c6bbf69fa29bdfe692dff7c713c243c7a956c6a2284c \
+    https://cps.trust.telia.com/teliarsatlsrootcav3_self.cer /tmp/telia-rsa-tls-root-ca-v3.cer
+RUN keytool -importcert -noprompt -cacerts -storepass changeit \
+      -alias telia-rsa-tls-root-ca-v3 -file /tmp/telia-rsa-tls-root-ca-v3.cer \
+    && rm /tmp/telia-rsa-tls-root-ca-v3.cer
+
 FROM baseimage AS app
 
 COPY build/libs/jod-yksilo*.jar /tmp/application.jar
