@@ -24,7 +24,6 @@ import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,34 +40,40 @@ public class KoulutusmahdollisuusController {
   private final KoulutusmahdollisuusService koulutusmahdollisuusService;
 
   @GetMapping
-  public SivuDto<KoulutusmahdollisuusDto> findAll(
+  public ResponseEntity<SivuDto<KoulutusmahdollisuusDto>> findAll(
       @RequestParam(required = false, defaultValue = "0") @Min(0) int sivu,
       @RequestParam(required = false, defaultValue = "10") @Min(1) @Max(1000) int koko,
       @RequestParam(required = false) @Size(max = 1000) Set<UUID> id) {
-    if (id == null) {
-      Pageable pageable = PageRequest.of(sivu, koko);
-      return new SivuDto<>(koulutusmahdollisuusService.findAll(pageable));
-    }
-
     // Return paged also when requested by IDs
-    return new SivuDto<>(new PageImpl<>(koulutusmahdollisuusService.findByIds(id)));
+    var page =
+        id == null
+            ? koulutusmahdollisuusService.findAll(PageRequest.of(sivu, koko))
+            : new PageImpl<>(koulutusmahdollisuusService.findByIds(id));
+    return ResponseEntity.ok()
+        .cacheControl(
+            CacheControl.maxAge(1, TimeUnit.MINUTES).sMaxAge(1, TimeUnit.HOURS).cachePublic())
+        .body(new SivuDto<>(page));
   }
 
   @GetMapping("/full")
-  public SivuDto<KoulutusmahdollisuusFullDto> findAllFull(
+  public ResponseEntity<SivuDto<KoulutusmahdollisuusFullDto>> findAllFull(
       @RequestParam(required = false, defaultValue = "0") @Min(0) int sivu,
       @RequestParam(required = false, defaultValue = "10") @Min(1) @Max(1000) int koko,
-      @RequestParam(required = false) Set<UUID> id) {
-    Pageable pageable = PageRequest.of(sivu, koko);
+      @RequestParam(required = false) @Size(max = 1000) Set<UUID> id) {
     // Return paged also when requested by IDs
-    return new SivuDto<>(koulutusmahdollisuusService.findAllFull(id, pageable));
+    return ResponseEntity.ok()
+        .cacheControl(
+            CacheControl.maxAge(1, TimeUnit.MINUTES).sMaxAge(1, TimeUnit.HOURS).cachePublic())
+        .body(
+            new SivuDto<>(koulutusmahdollisuusService.findAllFull(id, PageRequest.of(sivu, koko))));
   }
 
   @GetMapping("/{id}")
   @Operation(summary = "Get full information content of a koulutusmahdollisuus")
   public ResponseEntity<KoulutusmahdollisuusFullDto> findById(@PathVariable UUID id) {
     return ResponseEntity.ok()
-        .cacheControl(CacheControl.maxAge(10, TimeUnit.MINUTES).cachePrivate())
+        .cacheControl(
+            CacheControl.maxAge(10, TimeUnit.MINUTES).sMaxAge(1, TimeUnit.HOURS).cachePublic())
         .body(koulutusmahdollisuusService.get(id));
   }
 }
