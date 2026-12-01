@@ -24,7 +24,6 @@ import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,17 +43,19 @@ public class TyomahdollisuusController {
   @Operation(
       summary = "Get all työmahdollisuudet paged of by page and size or set of ids",
       description = "Returns all työmahdollisuudet basic information in JSON-format.")
-  public SivuDto<TyomahdollisuusDto> findAll(
+  public ResponseEntity<SivuDto<TyomahdollisuusDto>> findAll(
       @RequestParam(required = false, defaultValue = "0") @Min(0) int sivu,
       @RequestParam(required = false, defaultValue = "10") @Min(1) @Max(1000) int koko,
       @RequestParam(required = false) @Size(max = 1000) Set<UUID> id) {
-    if (id == null) {
-      Pageable pageable = PageRequest.of(sivu, koko);
-      return new SivuDto<>(tyomahdollisuusService.findAll(pageable));
-    }
-
     // Return paged also when requested by IDs
-    return new SivuDto<>(new PageImpl<>(tyomahdollisuusService.findByIds(id)));
+    var page =
+        id == null
+            ? tyomahdollisuusService.findAll(PageRequest.of(sivu, koko))
+            : new PageImpl<>(tyomahdollisuusService.findByIds(id));
+    return ResponseEntity.ok()
+        .cacheControl(
+            CacheControl.maxAge(1, TimeUnit.MINUTES).sMaxAge(1, TimeUnit.HOURS).cachePublic())
+        .body(new SivuDto<>(page));
   }
 
   @GetMapping("/{id}")
@@ -63,7 +64,8 @@ public class TyomahdollisuusController {
       description = "Returns one työmahdollisuus full content by id")
   public ResponseEntity<TyomahdollisuusFullDto> findById(@PathVariable UUID id) {
     return ResponseEntity.ok()
-        .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate())
+        .cacheControl(
+            CacheControl.maxAge(1, TimeUnit.HOURS).sMaxAge(1, TimeUnit.HOURS).cachePublic())
         .body(tyomahdollisuusService.get(id));
   }
 }
