@@ -13,6 +13,7 @@ import fi.okm.jod.yksilo.domain.LocalizedString;
 import fi.okm.jod.yksilo.dto.validationgroup.Add;
 import fi.okm.jod.yksilo.validation.FreeText;
 import fi.okm.jod.yksilo.validation.PrintableString;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Null;
@@ -31,7 +32,19 @@ public record KoulutusDto(
     LocalDate alkuPvm,
     LocalDate loppuPvm,
     @Size(max = 1000) Set<@NotNull URI> osaamiset,
-    Boolean osaamisetOdottaaTunnistusta,
-    Boolean osaamisetTunnistusEpaonnistui,
-    @Size(max = 1000) Set<@NotEmpty @Size(max = 1000) String> osasuoritukset)
-    implements ValidInterval {}
+    @Schema(
+            accessMode = Schema.AccessMode.READ_ONLY,
+            description = "Statistics Finland education code, set only by a Koski import")
+        String koulutuskoodi)
+    implements ValidInterval {
+
+  public KoulutusDto(
+      UUID id,
+      LocalizedString nimi,
+      LocalizedString kuvaus,
+      LocalDate alkuPvm,
+      LocalDate loppuPvm,
+      Set<URI> osaamiset) {
+    this(id, nimi, kuvaus, alkuPvm, loppuPvm, osaamiset, null);
+  }
+}

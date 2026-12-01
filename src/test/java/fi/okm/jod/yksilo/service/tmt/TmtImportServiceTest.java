@@ -19,6 +19,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import fi.okm.jod.yksilo.config.tmt.TmtConfiguration;
 import fi.okm.jod.yksilo.domain.Kieli;
+import fi.okm.jod.yksilo.dto.profiili.KoulutusDto;
+import fi.okm.jod.yksilo.dto.profiili.KoulutusKokonaisuusDto;
+import fi.okm.jod.yksilo.dto.profiili.TmtImportDto;
+import fi.okm.jod.yksilo.external.tmt.model.EducationDtoExternalGet;
 import fi.okm.jod.yksilo.external.tmt.model.EmploymentDtoExternalGet;
 import fi.okm.jod.yksilo.external.tmt.model.FullProfileDtoExternalGet;
 import fi.okm.jod.yksilo.external.tmt.model.IntervalItemExternalGet;
@@ -65,6 +69,7 @@ class TmtImportServiceTest extends AbstractServiceTest {
   @Autowired private TestConfig testConfig;
   @Autowired private JacksonJsonHttpMessageConverter converter;
   @Autowired private TyopaikkaService tyopaikkaService;
+  @Autowired private KoulutusKokonaisuusService koulutusKokonaisuusService;
 
   @TestConfiguration
   @Import({
@@ -114,21 +119,7 @@ class TmtImportServiceTest extends AbstractServiceTest {
                 .title(Map.of(Kieli.FI.getKoodi(), "Työnimike"))
                 .employer(Map.of(Kieli.FI.getKoodi(), "Työnantaja"))));
 
-    testConfig
-        .mockServer
-        .expect(requestTo("/v1/profile"))
-        .andExpect(method(HttpMethod.GET))
-        .andExpect(header("Authorization", "Bearer token"))
-        .andExpect(header("KIPA-Subscription-Key", "key"))
-        .andRespond(
-            withSuccess(
-                converter.getMapper().writeValueAsString(profile), MediaType.APPLICATION_JSON));
-
-    var accessToken =
-        new OAuth2AccessToken(
-            OAuth2AccessToken.TokenType.BEARER, "token", Instant.now(), Instant.MAX);
-
-    var result = assertDoesNotThrow(() -> tmtImportService.importProfile(user, accessToken));
+    var result = importProfile(profile);
     simulateCommit();
 
     assertThat(result.tyopaikat()).hasSize(1);
@@ -149,6 +140,33 @@ class TmtImportServiceTest extends AbstractServiceTest {
                 .title(Map.of(Kieli.EN.getKoodi(), "VALID"))
                 .employer(Map.of(Kieli.EN.getKoodi(), "VALID"))));
 
+    var result = importProfile(profile);
+    assertThat(result.tyopaikat()).hasSize(1);
+    assertThat(tyopaikkaService.get(user, result.tyopaikat().iterator().next()).nimi())
+        .isEqualTo(ls(Kieli.EN, "VALID"));
+  }
+
+  @Test
+  @Execution(ExecutionMode.SAME_THREAD)
+  void shouldKeepTheDegreeCode() {
+    var profile = new FullProfileDtoExternalGet();
+    profile.educations(
+        List.of(
+            new EducationDtoExternalGet()
+                .degreeCode("772101")
+                .customDegreeName(Map.of(Kieli.FI.getKoodi(), "Lääketieteen lisensiaatti"))
+                .degreeInstitution(Map.of(Kieli.FI.getKoodi(), "Yliopisto"))));
+
+    importProfile(profile);
+    simulateCommit();
+
+    assertThat(koulutusKokonaisuusService.findAll(user))
+        .flatExtracting(KoulutusKokonaisuusDto::koulutukset)
+        .extracting(KoulutusDto::koulutuskoodi)
+        .containsExactly("772101");
+  }
+
+  private TmtImportDto importProfile(FullProfileDtoExternalGet profile) {
     testConfig
         .mockServer
         .expect(requestTo("/v1/profile"))
@@ -163,9 +181,6 @@ class TmtImportServiceTest extends AbstractServiceTest {
         new OAuth2AccessToken(
             OAuth2AccessToken.TokenType.BEARER, "token", Instant.now(), Instant.MAX);
 
-    var result = assertDoesNotThrow(() -> tmtImportService.importProfile(user, accessToken));
-    assertThat(result.tyopaikat()).hasSize(1);
-    assertThat(tyopaikkaService.get(user, result.tyopaikat().iterator().next()).nimi())
-        .isEqualTo(ls(Kieli.EN, "VALID"));
+    return assertDoesNotThrow(() -> tmtImportService.importProfile(user, accessToken));
   }
 }

@@ -113,7 +113,7 @@ public class TmtImportService {
       ImportDto importDto = mapper.map(profile);
       return new TmtImportDto(
           tyopaikkat.addFromImport(user, importDto.tyopaikat()),
-          koulutukset.add(user, importDto.koulutuskokonaisuudet()),
+          koulutukset.addFromImport(user, importDto.koulutuskokonaisuudet()),
           teemat.addFromImport(user, importDto.teemat()));
     }
   }

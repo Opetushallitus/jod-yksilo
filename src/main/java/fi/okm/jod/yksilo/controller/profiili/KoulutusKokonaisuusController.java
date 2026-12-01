@@ -15,13 +15,10 @@ import fi.okm.jod.yksilo.dto.profiili.KoulutusKokonaisuusDto;
 import fi.okm.jod.yksilo.dto.profiili.KoulutusKokonaisuusUpdateDto;
 import fi.okm.jod.yksilo.dto.validationgroup.Add;
 import fi.okm.jod.yksilo.service.profiili.KoulutusKokonaisuusService;
-import fi.okm.jod.yksilo.validation.Limits;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Size;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -50,16 +47,6 @@ class KoulutusKokonaisuusController {
   @Operation(summary = "Get all koulutuskokonaisuudet of the user")
   List<KoulutusKokonaisuusDto> getAll(@AuthenticationPrincipal JodUser user) {
     return service.findAll(user);
-  }
-
-  @PostMapping("/tuonti")
-  @ResponseStatus(HttpStatus.CREATED)
-  @Operation(summary = "Adds many new koulutuskokonaisuudet, and optionally associated koulutukset")
-  List<UUID> addMany(
-      @RequestBody @Validated(Add.class) @Size(min = 1, max = Limits.KOULUTUSKOKONAISUUS)
-          Set<@Valid KoulutusKokonaisuusDto> dtos,
-      @AuthenticationPrincipal JodUser user) {
-    return service.addManyForImport(user, dtos);
   }
 
   @PostMapping

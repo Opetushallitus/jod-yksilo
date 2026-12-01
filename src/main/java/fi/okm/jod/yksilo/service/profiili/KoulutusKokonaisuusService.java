@@ -12,9 +12,7 @@ package fi.okm.jod.yksilo.service.profiili;
 import fi.okm.jod.yksilo.domain.JodUser;
 import fi.okm.jod.yksilo.dto.profiili.KoulutusKokonaisuusDto;
 import fi.okm.jod.yksilo.dto.profiili.KoulutusKokonaisuusUpdateDto;
-import fi.okm.jod.yksilo.entity.Koulutus;
 import fi.okm.jod.yksilo.entity.KoulutusKokonaisuus;
-import fi.okm.jod.yksilo.event.OsaamisetTunnistusEvent;
 import fi.okm.jod.yksilo.repository.KoulutusKokonaisuusRepository;
 import fi.okm.jod.yksilo.repository.YksiloRepository;
 import fi.okm.jod.yksilo.service.NotFoundException;
@@ -28,9 +26,7 @@ import java.util.SequencedSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,7 +38,6 @@ public class KoulutusKokonaisuusService {
   private final YksiloRepository yksilot;
   private final KoulutusKokonaisuusRepository kokonaisuudet;
   private final KoulutusService koulutusService;
-  private final ApplicationEventPublisher applicationEventPublisher;
 
   @Transactional(readOnly = true)
   public List<KoulutusKokonaisuusDto> findAll(JodUser user) {
@@ -51,34 +46,23 @@ public class KoulutusKokonaisuusService {
         .toList();
   }
 
-  public List<UUID> addManyForImport(JodUser user, Set<KoulutusKokonaisuusDto> dtos) {
-    return addManyForImport(user, dtos, false);
-  }
-
-  public List<UUID> addManyForImport(
-      JodUser user, Set<KoulutusKokonaisuusDto> dtos, boolean skipOsaamistenTunnistus) {
-    var tunnistaOsaamiset = !skipOsaamistenTunnistus;
-    var koulutukset =
-        add(user, dtos, tunnistaOsaamiset).flatMap(dto -> dto.getKoulutukset().stream()).toList();
-    if (tunnistaOsaamiset) {
-      applicationEventPublisher.publishEvent(new OsaamisetTunnistusEvent(user, koulutukset));
-    }
-    return koulutukset.stream().map(Koulutus::getId).toList();
-  }
-
   public UUID add(JodUser user, KoulutusKokonaisuusDto dto) {
     // TODO: Refactor tuontiLahde from user-controlled to system-controlled
     return add(user, Set.of(dto)).getFirst();
   }
 
+  /** Adds educations given by the user; a koulutuskoodi is ignored. */
   public SequencedSet<UUID> add(JodUser user, Set<KoulutusKokonaisuusDto> dtos) {
-    return add(user, dtos, false)
-        .map(KoulutusKokonaisuus::getId)
-        .collect(Collectors.toCollection(LinkedHashSet::new));
+    return addEntities(user, dtos, false);
   }
 
-  private Stream<KoulutusKokonaisuus> add(
-      JodUser user, Set<KoulutusKokonaisuusDto> dtos, boolean tunnistaOsaamiset) {
+  /** Adds educations read from a trusted source (Koski, TMT), keeping their koulutuskoodi. */
+  public SequencedSet<UUID> addFromImport(JodUser user, Set<KoulutusKokonaisuusDto> dtos) {
+    return addEntities(user, dtos, true);
+  }
+
+  private SequencedSet<UUID> addEntities(
+      JodUser user, Set<KoulutusKokonaisuusDto> dtos, boolean trusted) {
     var yksilo = yksilot.getReferenceById(user.getId());
     if (kokonaisuudet.countByYksilo(yksilo) + dtos.size() > Limits.KOULUTUSKOKONAISUUS) {
       throw new ServiceValidationException("Too many KoulutusKokonaisuus");
@@ -100,12 +84,12 @@ public class KoulutusKokonaisuusService {
               entity.setTuontiLahde(dto.tuontiLahde());
               entity = kokonaisuudet.save(entity);
               for (var koulutus : dto.koulutukset()) {
-                entity
-                    .getKoulutukset()
-                    .add(koulutusService.add(entity, koulutus, tunnistaOsaamiset));
+                var koulutuskoodi = trusted ? koulutus.koulutuskoodi() : null;
+                entity.getKoulutukset().add(koulutusService.add(entity, koulutus, koulutuskoodi));
               }
-              return entity;
-            });
+              return entity.getId();
+            })
+        .collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
   @Transactional(readOnly = true)
