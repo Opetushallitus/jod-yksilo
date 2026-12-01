@@ -3,7 +3,11 @@ GRANT USAGE
   TO dataloader;
 
 GRANT SELECT, INSERT, UPDATE, DELETE
-  ON ammattiryhma
+  ON ammattiryhma, koulutuskoodi, koulutuskoodi_kaannos
+  TO dataloader;
+
+GRANT USAGE
+  ON SEQUENCE koulutuskoodi_id_seq
   TO dataloader;
 
 GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE
