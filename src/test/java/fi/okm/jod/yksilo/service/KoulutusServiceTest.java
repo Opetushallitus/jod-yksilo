@@ -14,15 +14,17 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import fi.okm.jod.yksilo.domain.Kieli;
 import fi.okm.jod.yksilo.domain.LocalizedString;
+import fi.okm.jod.yksilo.domain.TuontiLahde;
 import fi.okm.jod.yksilo.dto.profiili.KoulutusDto;
-import fi.okm.jod.yksilo.entity.Koulutus;
+import fi.okm.jod.yksilo.dto.profiili.KoulutusDto.KoulutusDtoBuilder;
+import fi.okm.jod.yksilo.dto.profiili.KoulutusKokonaisuusDto;
 import fi.okm.jod.yksilo.entity.KoulutusKokonaisuus;
-import fi.okm.jod.yksilo.entity.OsaamisenTunnistusStatus;
 import fi.okm.jod.yksilo.entity.Yksilo;
+import fi.okm.jod.yksilo.service.profiili.KoulutusKokonaisuusService;
 import fi.okm.jod.yksilo.service.profiili.KoulutusService;
 import fi.okm.jod.yksilo.service.profiili.YksilonOsaaminenService;
 import java.net.URI;
@@ -30,16 +32,22 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 
-@Import({KoulutusService.class, YksilonOsaaminenService.class})
+@Import({KoulutusService.class, KoulutusKokonaisuusService.class, YksilonOsaaminenService.class})
 class KoulutusServiceTest extends AbstractServiceTest {
 
   @Autowired KoulutusService service;
+  @Autowired KoulutusKokonaisuusService kokonaisuusService;
   private UUID kokonaisuusId;
 
   @BeforeEach
@@ -65,10 +73,7 @@ class KoulutusServiceTest extends AbstractServiceTest {
                   null,
                   LocalDate.of(2021, 1, 1),
                   LocalDate.of(2021, 12, 31),
-                  Set.of(URI.create("urn:osaaminen:1")),
-                  null,
-                  null,
-                  null));
+                  Set.of(URI.create("urn:osaaminen:1"))));
           entityManager.flush();
           entityManager.clear();
 
@@ -91,10 +96,7 @@ class KoulutusServiceTest extends AbstractServiceTest {
                       null,
                       LocalDate.of(2021, 1, 1),
                       null,
-                      Set.of(URI.create("urn:osaaminen:1"), URI.create("urn:osaaminen:2")),
-                      null,
-                      null,
-                      null));
+                      Set.of(URI.create("urn:osaaminen:1"), URI.create("urn:osaaminen:2"))));
           entityManager.flush();
           entityManager.clear();
 
@@ -113,10 +115,7 @@ class KoulutusServiceTest extends AbstractServiceTest {
                   null,
                   LocalDate.of(2021, 1, 1),
                   LocalDate.of(2021, 12, 31),
-                  updated,
-                  null,
-                  null,
-                  null));
+                  updated));
           entityManager.flush();
           entityManager.clear();
 
@@ -137,10 +136,7 @@ class KoulutusServiceTest extends AbstractServiceTest {
                 null,
                 LocalDate.of(2021, 1, 1),
                 null,
-                Set.of(URI.create("urn:osaaminen:1"), URI.create("urn:osaaminen:2")),
-                null,
-                null,
-                null));
+                Set.of(URI.create("urn:osaaminen:1"), URI.create("urn:osaaminen:2"))));
     simulateCommit();
     service.delete(user, kokonaisuusId, id);
     simulateCommit();
@@ -158,10 +154,7 @@ class KoulutusServiceTest extends AbstractServiceTest {
             null,
             LocalDate.of(2021, 1, 1),
             null,
-            Set.of(URI.create("urn:osaaminen:1"), URI.create("urn:osaaminen:2")),
-            null,
-            null,
-            null));
+            Set.of(URI.create("urn:osaaminen:1"), URI.create("urn:osaaminen:2"))));
 
     var id =
         service.add(
@@ -173,63 +166,87 @@ class KoulutusServiceTest extends AbstractServiceTest {
                 null,
                 LocalDate.of(2021, 1, 1),
                 null,
-                Set.of(URI.create("urn:osaaminen:1"), URI.create("urn:osaaminen:2")),
-                null,
-                null,
-                null));
+                Set.of(URI.create("urn:osaaminen:1"), URI.create("urn:osaaminen:2"))));
     simulateCommit();
     service.delete(user, kokonaisuusId, id);
     simulateCommit();
     assertNotNull(entityManager.find(KoulutusKokonaisuus.class, kokonaisuusId));
   }
 
-  @Test
-  void shouldCompleteOsaamisetTunnistus() {
-    var koulutus1 = new Koulutus(entityManager.find(KoulutusKokonaisuus.class, kokonaisuusId));
-    koulutus1.setOsaamisenTunnistusStatus(OsaamisenTunnistusStatus.WAIT);
+  @Nested
+  class EditingAnImportedKoulutus {
+    private static final URI SKILL = URI.create("urn:osaaminen:1");
+    private static final URI OTHER_SKILL = URI.create("urn:osaaminen:2");
 
-    var koulutusKokonaisuus2 =
-        new KoulutusKokonaisuus(
-            entityManager.find(Yksilo.class, user.getId()),
-            new LocalizedString(Map.of(Kieli.FI, "Testi 2")));
-    entityManager.persist(koulutusKokonaisuus2);
-    var koulutus2 = new Koulutus(koulutusKokonaisuus2);
-    koulutus2.setOsaamisenTunnistusStatus(OsaamisenTunnistusStatus.WAIT);
+    private UUID importedId;
+    private KoulutusDto imported;
 
-    entityManager.persist(koulutus1);
-    entityManager.persist(koulutus2);
-    simulateCommit();
+    @BeforeEach
+    void importKoulutus() {
+      var koulutus =
+          KoulutusDto.builder()
+              .nimi(ls(Kieli.FI, "Lääketieteen lisensiaatti"))
+              .alkuPvm(LocalDate.of(2018, 8, 1))
+              .loppuPvm(LocalDate.of(2026, 7, 31))
+              .osaamiset(Set.of(SKILL))
+              .koulutuskoodi("772101")
+              .build();
+      importedId =
+          kokonaisuusService
+              .addFromImport(
+                  user,
+                  Set.of(
+                      new KoulutusKokonaisuusDto(
+                          null,
+                          ls(Kieli.FI, "Yliopisto"),
+                          TuontiLahde.KOSKI_TUONTI,
+                          Set.of(koulutus))))
+              .getFirst();
+      simulateCommit();
+      imported = kokonaisuusService.get(user, importedId).koulutukset().iterator().next();
+    }
 
-    service.completeOsaamisetTunnistus(
-        koulutus1, OsaamisenTunnistusStatus.DONE, Set.of(URI.create("urn:osaaminen:1")));
-    service.completeOsaamisetTunnistus(koulutus2, OsaamisenTunnistusStatus.FAIL, null);
-    simulateCommit();
+    @Test
+    void shouldStayImported_whenOnlyDescriptionAndSkillsChange() {
+      edit(b -> b.kuvaus(ls(Kieli.FI, "Oma kuvaus")).osaamiset(Set.of(OTHER_SKILL)));
 
-    var updatedKoulutus1 = entityManager.find(Koulutus.class, koulutus1.getId());
-    var updatedKoulutus2 = entityManager.find(Koulutus.class, koulutus2.getId());
+      var kokonaisuus = kokonaisuusService.get(user, importedId);
+      assertEquals(TuontiLahde.KOSKI_TUONTI, kokonaisuus.tuontiLahde());
+      assertEquals("772101", kokonaisuus.koulutukset().iterator().next().koulutuskoodi());
+    }
 
-    assertEquals(OsaamisenTunnistusStatus.DONE, updatedKoulutus1.getOsaamisenTunnistusStatus());
-    assertEquals(1, updatedKoulutus1.getOsaamiset().size());
-    assertEquals(OsaamisenTunnistusStatus.FAIL, updatedKoulutus2.getOsaamisenTunnistusStatus());
-    assertEquals(0, updatedKoulutus2.getOsaamiset().size());
-  }
+    @ParameterizedTest
+    @MethodSource("authoritativeEdits")
+    void shouldNoLongerBeImported_whenNameOrDatesChange(UnaryOperator<KoulutusDtoBuilder> edit) {
+      edit(edit);
 
-  @Test
-  void shouldAddOsaamisetToKoulutusWhenUpdatingStatus() {
-    var koulutus = new Koulutus(entityManager.find(KoulutusKokonaisuus.class, kokonaisuusId));
-    koulutus.setOsaamisenTunnistusStatus(OsaamisenTunnistusStatus.WAIT);
-    entityManager.persist(koulutus);
-    simulateCommit();
+      var kokonaisuus = kokonaisuusService.get(user, importedId);
+      assertNull(kokonaisuus.tuontiLahde());
+      assertNull(kokonaisuus.koulutukset().iterator().next().koulutuskoodi());
+    }
 
-    var osaamiset = Set.of(URI.create("urn:osaaminen:1"), URI.create("urn:osaaminen:2"));
-    service.completeOsaamisetTunnistus(koulutus, OsaamisenTunnistusStatus.DONE, osaamiset);
+    static Stream<Arguments> authoritativeEdits() {
+      return Stream.of(
+          argumentSet(
+              "name", (UnaryOperator<KoulutusDtoBuilder>) b -> b.nimi(ls(Kieli.FI, "Lääkäri"))),
+          argumentSet(
+              "start date",
+              (UnaryOperator<KoulutusDtoBuilder>) b -> b.alkuPvm(LocalDate.of(2018, 9, 1))),
+          argumentSet("end date", (UnaryOperator<KoulutusDtoBuilder>) b -> b.loppuPvm(null)));
+    }
 
-    var updatedKoulutus = entityManager.find(Koulutus.class, koulutus.getId());
-    assertEquals(OsaamisenTunnistusStatus.DONE, updatedKoulutus.getOsaamisenTunnistusStatus());
-    assertTrue(
-        updatedKoulutus.getOsaamiset().stream()
-            .map(osaaminen -> osaaminen.getOsaaminen().getUri())
-            .collect(Collectors.toSet())
-            .containsAll(osaamiset));
+    /** Saves the imported koulutus with the given changes, as the user would. */
+    private void edit(UnaryOperator<KoulutusDtoBuilder> changes) {
+      var unchanged =
+          KoulutusDto.builder()
+              .id(imported.id())
+              .nimi(imported.nimi())
+              .kuvaus(imported.kuvaus())
+              .alkuPvm(imported.alkuPvm())
+              .loppuPvm(imported.loppuPvm())
+              .osaamiset(imported.osaamiset());
+      service.update(user, importedId, changes.apply(unchanged).build());
+      simulateCommit();
+    }
   }
 }

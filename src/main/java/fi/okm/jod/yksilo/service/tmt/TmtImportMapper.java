@@ -42,6 +42,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -138,8 +139,12 @@ class TmtImportMapper {
 
     var nimi = asLocalizedString(education.getCustomDegreeName());
 
-    if (nimi == null && education.getDegreeCode() instanceof String degreeCode) {
-      nimi = koulutuskoodit.findByKoodi(degreeCode).map(Koulutuskoodi::getNimi).orElse(null);
+    var koulutuskoodi = education.getDegreeCode();
+    if (koulutuskoodi != null && !KOULUTUSKOODI.matcher(koulutuskoodi).matches()) {
+      koulutuskoodi = null;
+    }
+    if (nimi == null && koulutuskoodi != null) {
+      nimi = koulutuskoodit.findByKoodi(koulutuskoodi).map(Koulutuskoodi::getNimi).orElse(null);
     }
 
     var kuvaus = extractDescription(education.getDescription());
@@ -154,9 +159,7 @@ class TmtImportMapper {
         .alkuPvm(alkuPvm)
         .loppuPvm(loppuPvm)
         .osaamiset(osaamiset)
-        .osaamisetOdottaaTunnistusta(false)
-        .osaamisetTunnistusEpaonnistui(false)
-        .osasuoritukset(null)
+        .koulutuskoodi(koulutuskoodi)
         .build();
   }
 
@@ -224,6 +227,9 @@ class TmtImportMapper {
     }
     return null;
   }
+
+  /** Statistics Finland education code, e.g. 772101. */
+  private static final Pattern KOULUTUSKOODI = Pattern.compile("[0-9]{6}");
 
   private static final Map<String, Kieli> languageCodes =
       Arrays.stream(Kieli.values())

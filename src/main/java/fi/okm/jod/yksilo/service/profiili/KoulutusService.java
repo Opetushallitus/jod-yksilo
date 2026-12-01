@@ -13,24 +13,19 @@ import fi.okm.jod.yksilo.domain.JodUser;
 import fi.okm.jod.yksilo.dto.profiili.KoulutusDto;
 import fi.okm.jod.yksilo.entity.Koulutus;
 import fi.okm.jod.yksilo.entity.KoulutusKokonaisuus;
-import fi.okm.jod.yksilo.entity.OsaamisenTunnistusStatus;
 import fi.okm.jod.yksilo.entity.Yksilo;
 import fi.okm.jod.yksilo.repository.KoulutusKokonaisuusRepository;
 import fi.okm.jod.yksilo.repository.KoulutusRepository;
 import fi.okm.jod.yksilo.service.NotFoundException;
 import fi.okm.jod.yksilo.service.profiili.ProfileLimitException.ProfileItem;
 import fi.okm.jod.yksilo.validation.Limits;
-import java.net.URI;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,7 +57,7 @@ public class KoulutusService {
     }
 
     kokonaisuus.setTuontiLahde(null);
-    return add(kokonaisuus, dto).getId();
+    return add(kokonaisuus, dto, null).getId();
   }
 
   @Transactional(readOnly = true)
@@ -100,18 +95,17 @@ public class KoulutusService {
     return koulutukset.countByKokonaisuusYksilo(yksilo);
   }
 
-  Koulutus add(KoulutusKokonaisuus kokonaisuus, KoulutusDto dto) {
-    return add(kokonaisuus, dto, false);
-  }
-
-  Koulutus add(KoulutusKokonaisuus kokonaisuus, KoulutusDto dto, boolean tunnistaOsaamiset) {
+  /**
+   * The koulutuskoodi is given separately, since it is accepted only from a trusted source, never
+   * from the user.
+   */
+  Koulutus add(KoulutusKokonaisuus kokonaisuus, KoulutusDto dto, String koulutuskoodi) {
     var entity = new Koulutus(kokonaisuus);
     entity.setNimi(dto.nimi());
     entity.setKuvaus(dto.kuvaus());
     entity.setAlkuPvm(dto.alkuPvm());
     entity.setLoppuPvm(dto.loppuPvm());
-    entity.setOsaamisenTunnistusStatus(tunnistaOsaamiset ? OsaamisenTunnistusStatus.WAIT : null);
-    entity.setOsasuoritukset(dto.osasuoritukset());
+    entity.setKoulutuskoodi(koulutuskoodi);
     entity = koulutukset.save(entity);
     if (dto.osaamiset() != null) {
       osaamiset.addLahteenOsaamiset(entity, osaamiset.getOsaamiset(dto.osaamiset()));
@@ -120,14 +114,19 @@ public class KoulutusService {
   }
 
   void update(Koulutus entity, KoulutusDto dto) {
-    entity.getKokonaisuus().setTuontiLahde(null);
+    // An import vouches for the name and dates, not for the description or skills.
+    if (!Objects.equals(entity.getNimi(), dto.nimi())
+        || !Objects.equals(entity.getAlkuPvm(), dto.alkuPvm())
+        || !Objects.equals(entity.getLoppuPvm(), dto.loppuPvm())) {
+      entity.getKokonaisuus().setTuontiLahde(null);
+      entity.setKoulutuskoodi(null);
+    }
     entity.setNimi(dto.nimi());
     entity.setKuvaus(dto.kuvaus());
     entity.setAlkuPvm(dto.alkuPvm());
     entity.setLoppuPvm(dto.loppuPvm());
     koulutukset.save(entity);
     if (dto.osaamiset() != null) {
-      entity.setOsaamisenTunnistusStatus(null);
       osaamiset.updateLahteenOsaamiset(entity, osaamiset.getOsaamiset(dto.osaamiset()));
     }
   }
@@ -136,22 +135,6 @@ public class KoulutusService {
     koulutus.getKokonaisuus().setTuontiLahde(null);
     osaamiset.deleteAll(koulutus.getOsaamiset());
     koulutukset.delete(koulutus);
-  }
-
-  public void completeOsaamisetTunnistus(
-      Koulutus koulutus, OsaamisenTunnistusStatus newStatus, @Nullable Set<URI> newOsaamiset) {
-    koulutus.setOsaamisenTunnistusStatus(newStatus);
-    if (newOsaamiset != null && !newOsaamiset.isEmpty()) {
-      osaamiset.addLahteenOsaamiset(koulutus, osaamiset.getOsaamiset(newOsaamiset));
-    }
-    koulutukset.save(koulutus);
-  }
-
-  @Scheduled(fixedDelay = 30, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
-  void clearPendingTunnistus() {
-    // Clear pending tunnistus statuses
-    // This is a temporary fix to ensure that no waiting statuses are left forever.
-    koulutukset.clearPendingTunnistus(Instant.now().minusSeconds(1800));
   }
 
   static NotFoundException notFound() {
