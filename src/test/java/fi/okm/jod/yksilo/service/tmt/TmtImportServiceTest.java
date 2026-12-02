@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -57,6 +58,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.web.client.RestClient;
 
+@EnableConfigurationProperties(TmtConfiguration.class)
 @TestPropertySource(
     properties = {
       "jod.tmt.enabled=true",
@@ -75,7 +77,6 @@ class TmtImportServiceTest extends AbstractServiceTest {
   @Import({
     TmtImportService.class,
     TmtImportMapper.class,
-    TmtConfiguration.class,
     OsaaminenService.class,
     LocalValidatorFactoryBean.class,
     TyopaikkaService.class,

@@ -27,6 +27,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.saml2.provider.service.registration.Saml2MessageBinding;
 
 class LoginConfigTest {
+  private static final String IDP_METADATA_URI = "classpath:data/idp-metadata.xml";
+
   @Test
   void shouldCreateRelyingPartyRepository() throws IOException {
     var props = baseProps();
@@ -46,9 +48,8 @@ class LoginConfigTest {
 
   @Test
   void shouldRejectWrongCertificate() throws IOException {
-    var props = baseProps();
     // SP cert was not used to sign the IDP metadata
-    props.setIdpMetadataSigningCaCertificate(getContent("data/test.crt.pem"));
+    var props = props(IDP_METADATA_URI, getContent("data/test.crt.pem"), null);
 
     var config = new LoginConfig(mock(YksiloService.class));
     assertThrows(
@@ -64,8 +65,7 @@ class LoginConfigTest {
               .replace("https://example.org/idp1", "https://attacker.example/idp1");
       Files.writeString(tamperedMetadata, metadata, StandardCharsets.UTF_8);
 
-      var props = baseProps();
-      props.setIdpMetadataUri(tamperedMetadata.toUri().toString());
+      var props = props(tamperedMetadata.toUri().toString(), getContent("data/idp.crt.pem"), null);
 
       var config = new LoginConfig(mock(YksiloService.class));
       var exception =
@@ -79,8 +79,11 @@ class LoginConfigTest {
 
   @Test
   void shouldUseOnlyActiveCredentialForSigningAndBothForDecryption() throws IOException {
-    var props = baseProps();
-    props.setNextCredential(credential("data/idp.crt.pem", "data/idp.key.pem"));
+    var props =
+        props(
+            IDP_METADATA_URI,
+            getContent("data/idp.crt.pem"),
+            credential("data/idp.crt.pem", "data/idp.key.pem"));
 
     var config = new LoginConfig(mock(YksiloService.class));
     var registration =
@@ -107,12 +110,20 @@ class LoginConfigTest {
   }
 
   private RelyingPartyProperties baseProps() throws IOException {
-    var props = new RelyingPartyProperties();
-    props.setRegistrationId("test");
-    props.setIdpMetadataUri("classpath:data/idp-metadata.xml");
-    props.setCredential(credential("data/test.crt.pem", "data/test.key.pem"));
-    props.setIdpMetadataSigningCaCertificate(getContent("data/idp.crt.pem"));
-    return props;
+    return props(IDP_METADATA_URI, getContent("data/idp.crt.pem"), null);
+  }
+
+  private RelyingPartyProperties props(
+      String idpMetadataUri,
+      String idpMetadataSigningCaCertificate,
+      RelyingPartyProperties.Credential nextCredential)
+      throws IOException {
+    return new RelyingPartyProperties(
+        "test",
+        idpMetadataUri,
+        credential("data/test.crt.pem", "data/test.key.pem"),
+        nextCredential,
+        idpMetadataSigningCaCertificate);
   }
 
   private static X509Certificate certificateOf(String path) throws IOException {
@@ -121,10 +132,7 @@ class LoginConfigTest {
 
   private RelyingPartyProperties.Credential credential(String certPath, String keyPath)
       throws IOException {
-    var credential = new RelyingPartyProperties.Credential();
-    credential.setCertificate(getContent(certPath));
-    credential.setPrivateKey(getContent(keyPath));
-    return credential;
+    return new RelyingPartyProperties.Credential(getContent(certPath), getContent(keyPath));
   }
 
   private static @NotNull String getContent(String path) throws IOException {

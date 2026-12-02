@@ -64,7 +64,7 @@ public class TmtSecurityConfig {
         repository,
         authorizedClientRepository,
         tmtExportOauth2RestClient(restClientBuilder, tmtConfiguration),
-        () -> tmtConfiguration.getExportApi().getAuthorizationPath(resolveLang(request)));
+        () -> tmtConfiguration.getExportApi().authorizationPath(resolveLang(request)));
   }
 
   @Bean
@@ -84,7 +84,7 @@ public class TmtSecurityConfig {
         repository,
         authorizedClientRepository,
         tmtImportOauth2RestClient(builder, tmtConfiguration),
-        () -> tmtConfiguration.getImportApi().getAuthorizationPath(resolveLang(request)));
+        () -> tmtConfiguration.getImportApi().authorizationPath(resolveLang(request)));
   }
 
   private SecurityFilterChain buildFilterChain(
@@ -137,13 +137,13 @@ public class TmtSecurityConfig {
   @Bean(autowireCandidate = false)
   @RefreshScope
   RestClient tmtExportOauth2RestClient(RestClient.Builder builder, TmtConfiguration configuration) {
-    return createRestClient(builder, configuration.getExportApi().getKipaSubscriptionKey());
+    return createRestClient(builder, configuration.getExportApi().kipaSubscriptionKey());
   }
 
   @Bean(autowireCandidate = false)
   @RefreshScope
   RestClient tmtImportOauth2RestClient(RestClient.Builder builder, TmtConfiguration configuration) {
-    return createRestClient(builder, configuration.getImportApi().getKipaSubscriptionKey());
+    return createRestClient(builder, configuration.getImportApi().kipaSubscriptionKey());
   }
 
   private static RestClient createRestClient(RestClient.Builder builder, String subscriptionKey) {

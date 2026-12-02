@@ -59,7 +59,7 @@ class LoginController {
       request.getSession().setAttribute(CALLBACK.getKey(), callback.normalize().getPath());
     }
 
-    if (mpassidProperties.isEnabled() && MPASSID_REGISTRATION_ID.equals(method)) {
+    if (mpassidProperties.enabled() && MPASSID_REGISTRATION_ID.equals(method)) {
       response.sendRedirect(request.getContextPath() + MPASSID_REDIRECT_URI);
     } else {
       response.sendRedirect(

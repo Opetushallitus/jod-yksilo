@@ -14,30 +14,28 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Pattern.Flag;
 import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.Setter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.validation.annotation.Validated;
 
-@Configuration
+@RefreshScope
 @ConfigurationProperties(prefix = "jod.koski.certificate")
 @ConditionalOnProperty(name = "jod.koski.enabled", havingValue = "true")
 @Getter(AccessLevel.PACKAGE)
-@Setter(AccessLevel.PACKAGE)
+@RequiredArgsConstructor
 @Validated
-// Note: needs to be a mutable configuration bean for the refresh to work
 class KoskiCertificateProperties {
-
   @NotBlank
   @Pattern(
       regexp = "^-----BEGIN CERTIFICATE-.*",
       flags = {Flag.DOTALL})
-  private String fullChain;
+  private final String fullChain;
 
   @NotBlank
   @Pattern(
       regexp = "^-----BEGIN PRIVATE KEY-.*",
       flags = {Flag.DOTALL})
-  private String privateKey;
+  private final String privateKey;
 }

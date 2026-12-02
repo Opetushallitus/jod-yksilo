@@ -10,16 +10,15 @@
 package fi.okm.jod.yksilo.config.feature;
 
 import java.util.Map;
-import lombok.AccessLevel;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 
+@RefreshScope
 @ConfigurationProperties(prefix = "jod.feature")
+@RequiredArgsConstructor
 public class FeatureConfiguration {
-  @Getter(AccessLevel.PACKAGE)
-  @Setter(AccessLevel.PACKAGE) // for configuration refresh
-  private Map<Feature, Boolean> flags;
+  private final Map<Feature, Boolean> flags;
 
   public boolean isFeatureEnabled(Feature feature) {
     return flags != null && flags.getOrDefault(feature, false);

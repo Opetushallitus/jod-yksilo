@@ -81,8 +81,7 @@ public class TmtExportService {
       RestClient tmtRestClient,
       PlatformTransactionManager txManager) {
 
-    log.info(
-        "Creating TMT export service, API URL: {}", tmtConfiguration.getExportApi().getApiUrl());
+    log.info("Creating TMT export service, API URL: {}", tmtConfiguration.getExportApi().apiUrl());
     this.yksiloRepository = yksiloRepository;
     this.transactionTemplate = new TransactionTemplate(txManager);
     this.tmtConfiguration = tmtConfiguration;
@@ -128,12 +127,11 @@ public class TmtExportService {
     try {
       restClient
           .put()
-          .uri(tmtConfiguration.getExportApi().getApiUrl())
+          .uri(tmtConfiguration.getExportApi().apiUrl())
           .headers(
               headers -> {
                 headers.add(
-                    "KIPA-Subscription-Key",
-                    tmtConfiguration.getExportApi().getKipaSubscriptionKey());
+                    "KIPA-Subscription-Key", tmtConfiguration.getExportApi().kipaSubscriptionKey());
                 headers.setBearerAuth(token.getTokenValue());
               })
           .contentType(MediaType.APPLICATION_JSON)

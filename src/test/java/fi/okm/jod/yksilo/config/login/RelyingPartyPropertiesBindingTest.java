@@ -33,18 +33,18 @@ class RelyingPartyPropertiesBindingTest {
     var properties =
         bind(flatSecret("credential", "current"), flatSecret("next-credential", "pending"));
 
-    assertEquals("-----BEGIN CERTIFICATE-current", properties.getCredential().getCertificate());
-    assertEquals("-----BEGIN PRIVATE KEY-current", properties.getCredential().getPrivateKey());
-    assertEquals("-----BEGIN CERTIFICATE-pending", properties.getNextCredential().getCertificate());
-    assertEquals("-----BEGIN PRIVATE KEY-pending", properties.getNextCredential().getPrivateKey());
+    assertEquals("-----BEGIN CERTIFICATE-current", properties.credential().certificate());
+    assertEquals("-----BEGIN PRIVATE KEY-current", properties.credential().privateKey());
+    assertEquals("-----BEGIN CERTIFICATE-pending", properties.nextCredential().certificate());
+    assertEquals("-----BEGIN PRIVATE KEY-pending", properties.nextCredential().privateKey());
   }
 
   @Test
   void shouldLeaveNextCredentialUnsetOutsideRollover() {
     var properties = bind(flatSecret("credential", "current"));
 
-    assertNotNull(properties.getCredential());
-    assertNull(properties.getNextCredential());
+    assertNotNull(properties.credential());
+    assertNull(properties.nextCredential());
   }
 
   /**
