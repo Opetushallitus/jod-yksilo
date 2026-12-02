@@ -40,7 +40,7 @@ public class OppijanumeroService {
   public OppijanumeroService(
       @Qualifier("onrRestClient") RestClient restClient, OnrConfiguration config) {
     this.restClient = restClient;
-    this.oidPrefix = config.getOidPrefix();
+    this.oidPrefix = config.oidPrefix();
     this.retryTemplate =
         new RetryTemplate(
             RetryPolicy.builder()
@@ -57,7 +57,7 @@ public class OppijanumeroService {
     log.info(
         "Initialized OppijanumeroService with prefix {} and base URL {}",
         this.oidPrefix,
-        config.getBaseUrl());
+        config.baseUrl());
   }
 
   /**

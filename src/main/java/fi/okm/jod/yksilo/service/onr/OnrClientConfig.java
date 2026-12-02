@@ -33,7 +33,7 @@ public class OnrClientConfig {
   private static final String REGISTRATION_ID = "onr";
 
   private static ClientRegistration createClientRegistration(OnrConfiguration config) {
-    var oauth2 = config.getOauth2();
+    var oauth2 = config.oauth2();
     return ClientRegistration.withRegistrationId(REGISTRATION_ID)
         .clientId(oauth2.clientId())
         .clientSecret(oauth2.clientSecret())
@@ -57,7 +57,7 @@ public class OnrClientConfig {
   RestClient onrRestClient(RestClient.Builder builder, OnrConfiguration config) {
     var onrAuthorizedClientManager = onrAuthorizedClientManager(config);
     return builder
-        .baseUrl(config.getBaseUrl())
+        .baseUrl(config.baseUrl())
         .requestInterceptor(
             (request, body, execution) -> {
               var authorizeRequest =

@@ -10,28 +10,22 @@
 package fi.okm.jod.yksilo.config.login;
 
 import java.net.URI;
-import lombok.Getter;
-import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 @ConfigurationProperties(prefix = "jod.mpassid")
-@Getter
-@Setter
-public class MpassidProperties {
-  private boolean enabled = false;
-  private String onrOidPrefix = "1.2.246.562.24.";
-  private boolean validateOnrChecksum = true;
-  private Oidc oidc = new Oidc();
+public record MpassidProperties(
+    boolean enabled,
+    @DefaultValue("1.2.246.562.24.") String onrOidPrefix,
+    @DefaultValue("true") boolean validateOnrChecksum,
+    @DefaultValue Oidc oidc) {
 
-  @Getter
-  @Setter
-  public static class Oidc {
-    private String clientId;
-    private String clientSecret;
-    private URI issuerUri;
-    private URI authorizationUri;
-    private URI tokenUri;
-    private URI jwksUri;
-    private URI logoutUri;
-  }
+  public record Oidc(
+      String clientId,
+      String clientSecret,
+      URI issuerUri,
+      URI authorizationUri,
+      URI tokenUri,
+      URI jwksUri,
+      URI logoutUri) {}
 }

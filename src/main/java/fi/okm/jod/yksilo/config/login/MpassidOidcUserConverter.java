@@ -66,7 +66,7 @@ public class MpassidOidcUserConverter implements Converter<OidcUserSource, OidcU
       qualifiedOppijanumero =
           PersonIdentifierType.ONR.asQualifiedIdentifier(
               OppijanumeroUtils.validate(
-                  onr, properties.getOnrOidPrefix(), properties.isValidateOnrChecksum()));
+                  onr, properties.onrOidPrefix(), properties.validateOnrChecksum()));
     } catch (IllegalArgumentException e) {
       throw new OAuth2AuthenticationException(
           new OAuth2Error(INVALID_TOKEN, "Invalid oppijanumero", null), e);

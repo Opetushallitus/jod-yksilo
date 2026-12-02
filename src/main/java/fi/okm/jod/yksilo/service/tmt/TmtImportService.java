@@ -48,8 +48,7 @@ public class TmtImportService {
       RestClient tmtRestClient,
       ProfilePersister persister) {
 
-    log.info(
-        "Creating TMT import service, API URL: {}", tmtConfiguration.getImportApi().getApiUrl());
+    log.info("Creating TMT import service, API URL: {}", tmtConfiguration.getImportApi().apiUrl());
     this.yksilot = yksilot;
     this.tmtConfiguration = tmtConfiguration;
     this.restClient = tmtRestClient;
@@ -72,10 +71,10 @@ public class TmtImportService {
       var result =
           restClient
               .get()
-              .uri(api.getApiUrl())
+              .uri(api.apiUrl())
               .headers(
                   headers -> {
-                    headers.add("KIPA-Subscription-Key", api.getKipaSubscriptionKey());
+                    headers.add("KIPA-Subscription-Key", api.kipaSubscriptionKey());
                     headers.setBearerAuth(token.getTokenValue());
                   })
               .retrieve()

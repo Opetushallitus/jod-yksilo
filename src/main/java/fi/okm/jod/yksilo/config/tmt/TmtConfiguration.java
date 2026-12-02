@@ -13,34 +13,35 @@ import fi.okm.jod.yksilo.domain.Kieli;
 import java.net.URI;
 import java.util.Map;
 import lombok.Getter;
-import lombok.Setter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 
+@RefreshScope
 @ConfigurationProperties(prefix = "jod.tmt")
 @Getter
-@Setter
+@RequiredArgsConstructor
 public class TmtConfiguration {
-  private boolean enabled;
-  private Api exportApi;
-  private Api importApi;
+  private final boolean enabled;
+  private final Api exportApi;
+  private final Api importApi;
 
-  @Getter
-  @Setter
-  public static class Api {
-    private URI apiUrl;
+  /**
+   * TMT API endpoint and client settings.
+   *
+   * @param authorizationUrl Authorization endpoint base URL.
+   * @param authorizationPath Localized path for the authorization endpoint.
+   */
+  public record Api(
+      URI apiUrl,
+      URI authorizationUrl,
+      Map<Kieli, String> authorizationPath,
+      URI tokenUrl,
+      String kipaSubscriptionKey,
+      String clientId,
+      String clientSecret) {
 
-    /** Authorization endpoint base URL. */
-    private URI authorizationUrl;
-
-    /** Localized path for the authorization endpoint. */
-    private Map<Kieli, String> authorizationPath;
-
-    private URI tokenUrl;
-    private String kipaSubscriptionKey;
-    private String clientId;
-    private String clientSecret;
-
-    public String getAuthorizationPath(Kieli kieli) {
+    public String authorizationPath(Kieli kieli) {
       return authorizationPath.get(kieli);
     }
   }

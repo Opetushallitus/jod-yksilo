@@ -109,14 +109,14 @@ public class LoginConfig {
 
     var metadata =
         (OpenSamlAssertingPartyDetails)
-            RelyingPartyRegistrations.fromMetadataLocation(properties.getIdpMetadataUri())
+            RelyingPartyRegistrations.fromMetadataLocation(properties.idpMetadataUri())
                 .build()
                 .getAssertingPartyMetadata();
 
     var descriptor = metadata.getEntityDescriptor().getIDPSSODescriptor(SAMLConstants.SAML20P_NS);
 
     var expectedCert =
-        requireNonNull(PemContent.of(properties.getIdpMetadataSigningCaCertificate()))
+        requireNonNull(PemContent.of(properties.idpMetadataSigningCaCertificate()))
             .getCertificates()
             .getFirst();
     validateMetadataSignature(metadata, expectedCert);
@@ -139,16 +139,16 @@ public class LoginConfig {
 
     // only the active credential signs; both can decrypt, so that logins keep working while an
     // (out of band) IDP metadata update rolls the key over
-    var signing = toSaml2Credential(properties.getCredential(), Saml2X509CredentialType.SIGNING);
+    var signing = toSaml2Credential(properties.credential(), Saml2X509CredentialType.SIGNING);
     var decryption =
-        Stream.of(properties.getCredential(), properties.getNextCredential())
+        Stream.of(properties.credential(), properties.nextCredential())
             .filter(Objects::nonNull)
             .map(c -> toSaml2Credential(c, Saml2X509CredentialType.DECRYPTION))
             .toList();
 
     return new InMemoryRelyingPartyRegistrationRepository(
         RelyingPartyRegistration.withAssertingPartyMetadata(metadata)
-            .registrationId(properties.getRegistrationId())
+            .registrationId(properties.registrationId())
             .nameIdFormat(NameIDType.TRANSIENT)
             .assertionConsumerServiceBinding(Saml2MessageBinding.POST)
             .singleLogoutServiceLocation("{baseUrl}/logout/saml2/slo/{registrationId}")
@@ -160,8 +160,8 @@ public class LoginConfig {
 
   private static Saml2X509Credential toSaml2Credential(
       RelyingPartyProperties.Credential credential, Saml2X509CredentialType type) {
-    var cert = requireNonNull(PemContent.of(credential.getCertificate()));
-    var key = requireNonNull(PemContent.of(credential.getPrivateKey()));
+    var cert = requireNonNull(PemContent.of(credential.certificate()));
+    var key = requireNonNull(PemContent.of(credential.privateKey()));
     return new Saml2X509Credential(key.getPrivateKey(), cert.getCertificates().getFirst(), type);
   }
 
@@ -260,7 +260,7 @@ public class LoginConfig {
     redirectStrategy.setStatusCode(HttpStatus.SEE_OTHER);
 
     var mpassidLogoutUri =
-        mpassidProperties.isEnabled() ? mpassidProperties.getOidc().getLogoutUri() : null;
+        mpassidProperties.enabled() ? mpassidProperties.oidc().logoutUri() : null;
 
     var loginSuccessHandler = new LoginSuccessHandler(sessionTimeout, redirectStrategy);
     var authenticationEventHandler =
@@ -281,7 +281,7 @@ public class LoginConfig {
         loginSuccessHandler,
         authenticationEventHandler);
 
-    if (mpassidProperties.isEnabled()) {
+    if (mpassidProperties.enabled()) {
       configureMpassid(
           http,
           mpassidProperties,
@@ -395,7 +395,7 @@ public class LoginConfig {
       LoginSuccessHandler loginSuccessHandler,
       AuthenticationEventHandler authenticationEventHandler) {
 
-    log.info("Configuring MPASSid OIDC login: {}", mpassidProperties.getOidc().getIssuerUri());
+    log.info("Configuring MPASSid OIDC login: {}", mpassidProperties.oidc().issuerUri());
     var mpassidRegistration = mpassidClientRegistration(mpassidProperties);
     var oidcUserService = new OidcUserService();
     oidcUserService.setOidcUserConverter(userConverter);
@@ -413,16 +413,16 @@ public class LoginConfig {
   }
 
   ClientRegistration mpassidClientRegistration(MpassidProperties properties) {
-    var oidc = properties.getOidc();
+    var oidc = properties.oidc();
 
     return ClientRegistration.withRegistrationId(MPASSID_REGISTRATION_ID)
         .clientName(MPASSID_REGISTRATION_ID)
-        .issuerUri(oidc.getIssuerUri().toString())
-        .authorizationUri(oidc.getAuthorizationUri().toString())
-        .tokenUri(oidc.getTokenUri().toString())
-        .jwkSetUri(oidc.getJwksUri().toString())
-        .clientId(oidc.getClientId())
-        .clientSecret(oidc.getClientSecret())
+        .issuerUri(oidc.issuerUri().toString())
+        .authorizationUri(oidc.authorizationUri().toString())
+        .tokenUri(oidc.tokenUri().toString())
+        .jwkSetUri(oidc.jwksUri().toString())
+        .clientId(oidc.clientId())
+        .clientSecret(oidc.clientSecret())
         .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
         .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
         .redirectUri("{baseUrl}/oauth2/response/{registrationId}")
