@@ -165,13 +165,13 @@ class ExceptionHandlerAdvice extends ResponseEntityExceptionHandler {
   protected ResponseEntity<Object> handleServiceException(
       ResourceServerException e, WebRequest request) {
 
-    var errorCode = ErrorCode.SERVICE_ERROR;
     if (e.getCause() instanceof HttpClientErrorException clientException
         && clientException.getStatusCode().is4xxClientError()) {
       log.debug(e.getMessage());
-      errorCode = ErrorCode.PERMISSION_REQUIRED;
+      var info = errorInfo.of(ErrorCode.PERMISSION_REQUIRED, List.of(e.getMessage()));
+      return handleExceptionInternal(e, info, new HttpHeaders(), HttpStatus.FORBIDDEN, request);
     }
-    var info = errorInfo.of(errorCode, List.of(e.getMessage()));
+    var info = errorInfo.of(ErrorCode.SERVICE_ERROR, List.of(e.getMessage()));
     return handleExceptionInternal(
         e, info, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
   }

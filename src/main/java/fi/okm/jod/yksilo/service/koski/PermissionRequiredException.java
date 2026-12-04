@@ -9,20 +9,11 @@
 
 package fi.okm.jod.yksilo.service.koski;
 
-import java.util.UUID;
 import lombok.Getter;
 
 @Getter
 public class PermissionRequiredException extends KoskiServiceException {
-
-  private UUID userId;
-
   public PermissionRequiredException(String message) {
     super(message);
-  }
-
-  public PermissionRequiredException(UUID id) {
-    super("Permission was not given or it is missing.");
-    this.userId = id;
   }
 }

@@ -7,10 +7,11 @@
  * Licensed under the EUPL-1.2-or-later.
  */
 
-package fi.okm.jod.yksilo.config;
+package fi.okm.jod.yksilo.config.oauth2;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import fi.okm.jod.yksilo.config.SessionLoginAttribute;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
