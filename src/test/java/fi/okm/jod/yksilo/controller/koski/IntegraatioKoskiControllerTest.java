@@ -46,6 +46,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -58,6 +59,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers;
+import org.springframework.web.client.HttpClientErrorException;
 
 @TestPropertySource(properties = "jod.koski.enabled=true")
 @Import({
@@ -101,12 +103,12 @@ class IntegraatioKoskiControllerTest {
 
   @Test
   @WithUserDetails("test")
-  void shouldReturnForbidden_whenNotAuthorizedWithKoskiOauth() throws Exception {
+  void shouldRequireAuthorization_whenNotAuthorizedWithKoski() throws Exception {
     var expectedResponseJson =
         """
-            {"errorCode":"PERMISSION_REQUIRED","errorDetails":["Permission was not given or it is missing."]}
+            {"errorCode":"AUTHORIZATION_REQUIRED","errorDetails":["Additional authorization required."]}
             """;
-    performCreateKoskiTehtava(status().isForbidden(), expectedResponseJson);
+    performCreateKoskiTehtava(status().isBadRequest(), expectedResponseJson);
 
     verify(authorizedClients)
         .loadAuthorizedClient(
@@ -152,6 +154,24 @@ class IntegraatioKoskiControllerTest {
 
   @WithUserDetails("test")
   @Test
+  void shouldReturnPermissionRequired_whenKoskiRejectsTheToken() throws Exception {
+    var token = prepareOauth2Client(Instant.now().plusSeconds(600));
+    when(koskiService.startImport(any(JodUser.class), eq(token)))
+        .thenThrow(
+            new ResourceServerException(
+                "Fail to get data from Koski resource server.",
+                HttpClientErrorException.create(
+                    HttpStatus.UNAUTHORIZED, "Unauthorized", null, null, null)));
+
+    var expectedResponseJson =
+        """
+            {"errorCode":"PERMISSION_REQUIRED","errorDetails":["Fail to get data from Koski resource server."]}
+            """;
+    performCreateKoskiTehtava(status().isForbidden(), expectedResponseJson);
+  }
+
+  @WithUserDetails("test")
+  @Test
   void shouldReturnWrongPersonError_whenPersonalIdDoesNotMatch() throws Exception {
     var token = prepareOauth2Client(Instant.now().plusSeconds(600));
     when(koskiService.startImport(any(JodUser.class), eq(token)))
@@ -185,15 +205,6 @@ class IntegraatioKoskiControllerTest {
             {"errorCode":"DATA_NOT_FOUND","errorDetails":["The user either has no data or lacks access to retrieve it."]}
             """;
     performCreateKoskiTehtava(status().isForbidden(), expectedResponseJson);
-  }
-
-  @WithUserDetails("test")
-  @Test
-  void shouldReturnForbidden_whenCreatingWithoutOauth() throws Exception {
-    mockMvc
-        .perform(post(API_KOSKI_KOULUTUKSET_ENDPOINT).with(csrf()))
-        .andExpect(status().isForbidden());
-    verifyNoInteractions(koskiService);
   }
 
   @WithUserDetails("test")

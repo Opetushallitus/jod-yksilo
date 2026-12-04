@@ -76,7 +76,8 @@ class KoskiOauth2FlowTest {
 
   private static final String AUTHORIZATION_URI = "https://koski.test/omadata-oauth2/authorize";
   private static final String TOKEN_URI = "https://koski.test/omadata-oauth2/token";
-  private static final String RESPONSE_URL = "http://localhost/oauth2/response/koski";
+  private static final String CONTEXT_PATH = "/yksilo";
+  private static final String RESPONSE_URL = "http://localhost/yksilo/oauth2/response/koski";
   private static final String FRONTEND_PATH = "/yksilo/fi/omat-sivuni/osaamiseni/koulutukseni";
 
   @Autowired private MockMvc mockMvc;
@@ -110,26 +111,22 @@ class KoskiOauth2FlowTest {
   @Test
   @WithUserDetails("full")
   void shouldReturnToFrontendAsAuthorized_whenKoskiGrantsAccess() throws Exception {
-    var state = authorizeAndGetState();
-    koskiServer
-        .expect(requestTo(TOKEN_URI))
-        .andRespond(
-            withSuccess(
-                """
-                {"access_token":"koski-token","token_type":"Bearer","expires_in":300}
-                """,
-                MediaType.APPLICATION_JSON));
+    authorizeSuccessfully();
 
-    mockMvc
-        .perform(formPostResponse().param("state", state).param("code", "authorization-code"))
-        .andExpect(redirectedUrl(RESPONSE_URL));
-    koskiServer.verify();
-
-    mockMvc
-        .perform(get("/oauth2/response/koski").session(session))
-        .andExpect(status().isSeeOther())
-        .andExpect(redirectedUrl(FRONTEND_PATH + "?koski=authorized"));
     assertThat(session.getAttribute(SessionLoginAttribute.CALLBACK_FRONTEND.getKey())).isNull();
+  }
+
+  @Test
+  @WithUserDetails("full")
+  void shouldNotReportAuthorized_whenResponseEndpointIsReopenedAfterAuthorization()
+      throws Exception {
+    authorizeSuccessfully();
+    authorize();
+
+    mockMvc
+        .perform(inBrowserSession(get(RESPONSE_URL)))
+        .andExpect(status().isSeeOther())
+        .andExpect(redirectedUrl(FRONTEND_PATH + "?koski=error"));
   }
 
   @Test
@@ -146,7 +143,7 @@ class KoskiOauth2FlowTest {
             .getRedirectedUrl();
 
     mockMvc
-        .perform(get(errorRedirect).session(session))
+        .perform(inBrowserSession(get(errorRedirect)))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(FRONTEND_PATH + "?koski=cancel"));
   }
@@ -175,7 +172,7 @@ class KoskiOauth2FlowTest {
     assertThat(errorRedirect).isEqualTo(RESPONSE_URL + "?error=invalid_grant");
 
     mockMvc
-        .perform(get(errorRedirect).session(session))
+        .perform(inBrowserSession(get(errorRedirect)))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(FRONTEND_PATH + "?koski=error"));
   }
@@ -187,7 +184,7 @@ class KoskiOauth2FlowTest {
     authorize();
 
     mockMvc
-        .perform(get("/oauth2/response/koski").session(session))
+        .perform(inBrowserSession(get(RESPONSE_URL)))
         .andExpect(status().isSeeOther())
         .andExpect(redirectedUrl(FRONTEND_PATH + "?koski=error"));
   }
@@ -196,9 +193,9 @@ class KoskiOauth2FlowTest {
   @WithUserDetails("full")
   void shouldReturnToRoot_whenNoCallbackWasSaved() throws Exception {
     mockMvc
-        .perform(get("/oauth2/response/koski").session(session))
+        .perform(inBrowserSession(get(RESPONSE_URL)))
         .andExpect(status().isSeeOther())
-        .andExpect(redirectedUrl("/?koski=error"));
+        .andExpect(redirectedUrl(CONTEXT_PATH + "/?koski=error"));
   }
 
   @Test
@@ -217,8 +214,7 @@ class KoskiOauth2FlowTest {
     var location =
         mockMvc
             .perform(
-                get("/oauth2/authorization/koski")
-                    .session(session)
+                inBrowserSession(get(CONTEXT_PATH + "/oauth2/authorization/koski"))
                     .param("callback", "http://localhost" + FRONTEND_PATH + "?foo=bar")
                     .param("lang", "sv"))
             .andExpect(status().is3xxRedirection())
@@ -226,6 +222,23 @@ class KoskiOauth2FlowTest {
             .getResponse()
             .getRedirectedUrl();
     return UriComponentsBuilder.fromUriString(location).build();
+  }
+
+  private void authorizeSuccessfully() throws Exception {
+    var state = authorizeAndGetState();
+    koskiServer
+        .expect(requestTo(TOKEN_URI))
+        .andRespond(
+            withSuccess(
+                """
+                {"access_token":"koski-token","token_type":"Bearer","expires_in":300}
+                """,
+                MediaType.APPLICATION_JSON));
+
+    mockMvc
+        .perform(formPostResponse().param("state", state).param("code", "authorization-code"))
+        .andExpect(redirectedUrl("http://localhost" + FRONTEND_PATH + "?koski=authorized"));
+    koskiServer.verify();
   }
 
   /** The browser decodes the state before Koski posts it back, so the test must do the same. */
@@ -236,9 +249,11 @@ class KoskiOauth2FlowTest {
 
   /** Koski sends the authorization response as a cross-site form POST, without a CSRF token. */
   private MockHttpServletRequestBuilder formPostResponse() {
-    return post("/oauth2/response/koski")
-        .session(session)
-        .contentType(MediaType.APPLICATION_FORM_URLENCODED);
+    return inBrowserSession(post(RESPONSE_URL)).contentType(MediaType.APPLICATION_FORM_URLENCODED);
+  }
+
+  private MockHttpServletRequestBuilder inBrowserSession(MockHttpServletRequestBuilder request) {
+    return request.contextPath(CONTEXT_PATH).session(session);
   }
 
   @TestConfiguration

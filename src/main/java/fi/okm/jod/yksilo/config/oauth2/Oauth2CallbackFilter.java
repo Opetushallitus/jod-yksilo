@@ -7,8 +7,9 @@
  * Licensed under the EUPL-1.2-or-later.
  */
 
-package fi.okm.jod.yksilo.config;
+package fi.okm.jod.yksilo.config.oauth2;
 
+import fi.okm.jod.yksilo.config.SessionLoginAttribute;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,11 +25,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * request to the session, so that the OAuth2 response endpoint can redirect the user back to it.
  * Only the path is kept to prevent open redirects.
  */
-public final class Oauth2CallbackFilter extends OncePerRequestFilter {
+final class Oauth2CallbackFilter extends OncePerRequestFilter {
   private final String authorizationPath;
 
   @SuppressWarnings("java:S1075")
-  public Oauth2CallbackFilter(String registrationId) {
+  Oauth2CallbackFilter(String registrationId) {
     this.authorizationPath =
         OAuth2AuthorizationRequestRedirectFilter.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI
             + "/"

@@ -9,9 +9,8 @@
 
 package fi.okm.jod.yksilo.config.tmt;
 
-import fi.okm.jod.yksilo.config.JodRole;
-import fi.okm.jod.yksilo.config.Oauth2CallbackFilter;
-import fi.okm.jod.yksilo.config.RequireRoleFilter;
+import fi.okm.jod.yksilo.config.oauth2.Oauth2Integration;
+import fi.okm.jod.yksilo.config.oauth2.Oauth2IntegrationSecurity;
 import fi.okm.jod.yksilo.domain.Kieli;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
@@ -26,17 +25,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
-import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
-import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
-import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
 import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
-import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
-import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.client.RestClient;
@@ -94,44 +87,19 @@ public class TmtSecurityConfig {
       HttpSessionOAuth2AuthorizedClientRepository authorizedClientRepository,
       RestClient restClient,
       Supplier<String> authorizationEndpoint) {
-    return http.securityMatcher("/oauth2/*/" + registrationId)
-        .requestCache(RequestCacheConfigurer::disable)
-        .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
-        .oauth2Client(
-            client ->
-                client
-                    .clientRegistrationRepository(registrationRepository)
-                    .authorizedClientRepository(authorizedClientRepository)
-                    .authorizationCodeGrant(
-                        grant ->
-                            grant
-                                .authorizationRequestResolver(
-                                    createAuthorizationRequestResolver(
-                                        registrationRepository, authorizationEndpoint))
-                                .accessTokenResponseClient(
-                                    createAccessTokenResponseClient(restClient))))
-        .addFilterBefore(
-            new Oauth2CallbackFilter(registrationId),
-            OAuth2AuthorizationRequestRedirectFilter.class)
-        .addFilterBefore(new RequireRoleFilter(JodRole.FULL_USER), Oauth2CallbackFilter.class)
+    var integration =
+        new Oauth2Integration(
+            registrationId,
+            new Oauth2Integration.Result("authorized"),
+            new Oauth2Integration.Result("error", "authorization_cancelled"),
+            new Oauth2Integration.Result("error", "authorization_failed"));
+    return Oauth2IntegrationSecurity.configure(
+            http,
+            integration,
+            authorizedClientRepository,
+            createAuthorizationRequestResolver(registrationRepository, authorizationEndpoint),
+            restClient)
         .build();
-  }
-
-  private OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest>
-      createAccessTokenResponseClient(RestClient oauthRestClient) {
-    final var responseClient = new RestClientAuthorizationCodeTokenResponseClient();
-    responseClient.setRestClient(oauthRestClient);
-
-    return request -> {
-      try {
-        return responseClient.getTokenResponse(request);
-      } catch (OAuth2AuthorizationException ex) {
-        // the error_description can leak sensitive info,
-        // so log it and convert to a generic one
-        log.warn("TMT OAuth2 authorization failed: {}", ex.getError());
-        throw new OAuth2AuthorizationException(new OAuth2Error(ex.getError().getErrorCode()), ex);
-      }
-    };
   }
 
   @Bean(autowireCandidate = false)

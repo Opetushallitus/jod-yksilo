@@ -12,9 +12,10 @@ package fi.okm.jod.yksilo.controller.tmt;
 import static fi.okm.jod.yksilo.config.mocklogin.MockJodUserImpl.ROLE_FULL_USER;
 import static fi.okm.jod.yksilo.config.mocklogin.MockJodUserImpl.ROLE_USER;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Client;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -29,6 +30,8 @@ import fi.okm.jod.yksilo.service.tmt.TmtImportService;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -36,8 +39,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -56,6 +61,7 @@ import org.springframework.web.client.RestClient;
     properties = {
       "jod.tmt.enabled=true",
     })
+@Execution(ExecutionMode.SAME_THREAD)
 class TmtProfileControllerTest {
   @Autowired private MockMvc mvc;
 
@@ -83,14 +89,16 @@ class TmtProfileControllerTest {
   @Test
   @WithUserDetails("test")
   void shouldExportProfile() throws Exception {
-    mvc.perform(post("/api/integraatiot/tmt/vienti").with(csrf()).with(oauth2Client("tmt-vienti")))
+    authorize("tmt-vienti");
+    mvc.perform(post("/api/integraatiot/tmt/vienti").with(csrf()))
         .andExpect(status().is2xxSuccessful());
   }
 
   @Test
   @WithUserDetails("test")
   void shouldImportProfile() throws Exception {
-    mvc.perform(post("/api/integraatiot/tmt/haku").with(csrf()).with(oauth2Client("tmt-haku")))
+    authorize("tmt-haku");
+    mvc.perform(post("/api/integraatiot/tmt/haku").with(csrf()))
         .andExpect(status().is2xxSuccessful());
   }
 
@@ -103,15 +111,23 @@ class TmtProfileControllerTest {
   @Test
   @WithUserDetails
   void shouldForbidExportWithoutFullUserRole() throws Exception {
-    mvc.perform(post("/api/integraatiot/tmt/vienti").with(csrf()).with(oauth2Client("tmt-vienti")))
+    authorize("tmt-vienti");
+    mvc.perform(post("/api/integraatiot/tmt/vienti").with(csrf()))
         .andExpect(status().isForbidden());
   }
 
   @Test
   @WithUserDetails
   void shouldForbidImportWithoutFullUserRole() throws Exception {
-    mvc.perform(post("/api/integraatiot/tmt/haku").with(csrf()).with(oauth2Client("tmt-haku")))
-        .andExpect(status().isForbidden());
+    authorize("tmt-haku");
+    mvc.perform(post("/api/integraatiot/tmt/haku").with(csrf())).andExpect(status().isForbidden());
+  }
+
+  private void authorize(String registrationId) {
+    var authorizedClient = mock(OAuth2AuthorizedClient.class);
+    when(authorizedClient.getAccessToken()).thenReturn(mock(OAuth2AccessToken.class));
+    when(authorizedClientRepository.loadAuthorizedClient(eq(registrationId), any(), any()))
+        .thenReturn(authorizedClient);
   }
 
   @TestConfiguration
