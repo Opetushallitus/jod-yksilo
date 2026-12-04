@@ -3,7 +3,7 @@ set -e -o pipefail
 
 mkdir -p ./tmp/data
 mkdir -p ./.run
-ESCO_VERSION="FINESCO-1.2.0-R8"
+ESCO_VERSION="FINESCO-1.2.1-R2"
 
 if [[ -n $AWS_SESSION_TOKEN && -n $DEV_BUCKET ]]; then
   aws s3 cp s3://${DEV_BUCKET}/jod-yksilo-backend/application-local.yml .
