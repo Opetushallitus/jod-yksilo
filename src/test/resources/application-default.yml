@@ -15,6 +15,7 @@ spring:
     hikari:
       maximum-pool-size: 3
       schema: yksilo
+      connection-init-sql: SET search_path TO yksilo, public
 
 server:
   shutdown: immediate
