@@ -119,7 +119,12 @@ public interface MahdollisuusRepository extends JpaRepository<MahdollisuusView, 
                         similarity(kk.kuvaus, :text)) AS similarity,
                        (kk.otsikko ILIKE ALL (CAST(:patterns AS text[]))
                         OR kk.tiivistelma ILIKE ALL (CAST(:patterns AS text[]))
-                        OR kk.kuvaus ILIKE ALL (CAST(:patterns AS text[]))) AS exact
+                        OR kk.kuvaus ILIKE ALL (CAST(:patterns AS text[]))) AS exact,
+                       CASE WHEN kk.otsikko ILIKE ALL (CAST(:patterns AS text[])) THEN 0
+                            WHEN (kk.otsikko ILIKE :anchorPattern OR :anchor <% kk.otsikko)
+                                 AND NOT EXISTS (SELECT 1 FROM unnest(CAST(:tokens AS text[]), CAST(:patterns AS text[])) AS q(t, p)
+                                                 WHERE NOT (kk.otsikko ILIKE q.p OR (length(q.t) >= 6 AND q.t <% kk.otsikko))) THEN 1
+                            ELSE 2 END AS title_tier
                 FROM koulutusmahdollisuus_kaannos kk JOIN yksilo.koulutusmahdollisuus k ON kk.koulutusmahdollisuus_id = k.id
                 WHERE kk.kaannos_key = :lang
                   AND k.aktiivinen = TRUE
@@ -137,7 +142,12 @@ public interface MahdollisuusRepository extends JpaRepository<MahdollisuusView, 
                         similarity(tk.kuvaus, :text)) AS similarity,
                        (tk.otsikko ILIKE ALL (CAST(:patterns AS text[]))
                         OR tk.tiivistelma ILIKE ALL (CAST(:patterns AS text[]))
-                        OR tk.kuvaus ILIKE ALL (CAST(:patterns AS text[]))) AS exact
+                        OR tk.kuvaus ILIKE ALL (CAST(:patterns AS text[]))) AS exact,
+                       CASE WHEN tk.otsikko ILIKE ALL (CAST(:patterns AS text[])) THEN 0
+                            WHEN (tk.otsikko ILIKE :anchorPattern OR :anchor <% tk.otsikko)
+                                 AND NOT EXISTS (SELECT 1 FROM unnest(CAST(:tokens AS text[]), CAST(:patterns AS text[])) AS q(t, p)
+                                                 WHERE NOT (tk.otsikko ILIKE q.p OR (length(q.t) >= 6 AND q.t <% tk.otsikko))) THEN 1
+                            ELSE 2 END AS title_tier
                 FROM tyomahdollisuus_kaannos tk JOIN yksilo.tyomahdollisuus t ON tk.tyomahdollisuus_id = t.id
                 WHERE tk.kaannos_key = :lang
                   AND t.aktiivinen = TRUE
@@ -149,7 +159,7 @@ public interface MahdollisuusRepository extends JpaRepository<MahdollisuusView, 
                             AND tk.tiivistelma ILIKE ALL (CAST(:patterns AS text[])))
                         OR (tk.kuvaus ILIKE :anchorPattern
                             AND tk.kuvaus ILIKE ALL (CAST(:patterns AS text[]))))) m
-          ORDER BY m.exact DESC NULLS LAST, m.similarity DESC NULLS LAST;
+          ORDER BY m.title_tier, m.exact DESC NULLS LAST, m.similarity DESC NULLS LAST;
           """)
   List<UUID> searchByImpl(
       String text,
