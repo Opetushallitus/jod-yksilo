@@ -42,7 +42,13 @@ class MahdollisuudetSearchServiceTest extends AbstractServiceTest {
 
   @ParameterizedTest
   @ValueSource(
-      strings = {"UX suunnittelija", "suunnittelija UX", "suunnittelija (UX)", "ux suunittelija"})
+      strings = {
+        "UX suunnittelija",
+        "suunnittelija UX",
+        "suunnittelija (UX)",
+        "ux suunittelija",
+        "UX suunnittelija k"
+      })
   void shouldFindTitleByWordsInAnyOrderAndWithTypos(String query) {
     assertThat(search(query)).contains(X);
   }
@@ -60,9 +66,10 @@ class MahdollisuudetSearchServiceTest extends AbstractServiceTest {
     assertThat(search("suunittelija")).contains(X).doesNotContain(Y);
   }
 
-  @Test
-  void shouldReturnNothingForQueryWithoutWords() {
-    assertThat(search("   ")).isEmpty();
+  @ParameterizedTest
+  @ValueSource(strings = {"   ", "u n a"})
+  void shouldReturnNothingForQueryWithoutWords(String query) {
+    assertThat(search(query)).isEmpty();
   }
 
   @Test
