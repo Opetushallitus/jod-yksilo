@@ -65,10 +65,11 @@ public interface MahdollisuusRepository extends JpaRepository<MahdollisuusView, 
     var text = query.trim();
     // Split on spaces, hyphens, slashes and other punctuation, so "UX/UI-suunnittelija" becomes
     // "UX", "UI" and "suunnittelija". Keep + and # so "C++" and "C#" stay words. Put the longest
-    // word first because the query searches the index with it.
+    // word first because the query searches the index with it. Drop one-letter words: they yield
+    // no trigrams, so they cannot use the index and match nearly every row.
     var tokens =
         Arrays.stream(text.split("[^\\p{L}\\p{M}\\p{N}+#]+"))
-            .filter(t -> !t.isEmpty())
+            .filter(t -> t.length() > 1)
             .distinct()
             .sorted(Comparator.comparingInt(String::length).reversed())
             .toArray(String[]::new);
