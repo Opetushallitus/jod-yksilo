@@ -33,6 +33,8 @@ class MahdollisuudetSearchServiceTest extends AbstractServiceTest {
   private static final UUID X = UUID.fromString("ca466237-ce1d-4aca-9f9b-2ed566ef4f94");
   private static final UUID Y = UUID.fromString("cd5bb0b2-d09d-45e0-96e5-6c0c9a37a949");
 
+  private static final UUID Z = UUID.fromString("af34f11f-05b5-434c-963a-df6d89a2149b");
+
   @Autowired private MahdollisuudetSearchService searchService;
 
   @BeforeEach
@@ -66,11 +68,17 @@ class MahdollisuudetSearchServiceTest extends AbstractServiceTest {
   }
 
   @Test
-  void shouldRankMatchesWithoutTypoToleranceFirst() {
+  void shouldRankTitleMatchesBeforeDescriptionMatches() {
     update(X, "UX-suunittelija", null);
     update(Y, "Muu työ", "Haemme UX-osaajaa ja suunnittelija-asiantuntijaa");
+    update(Z, "Suunnittelija, UX", null);
+    entityManager
+        .getEntityManager()
+        .createNativeQuery("UPDATE tyomahdollisuus SET aktiivinen = TRUE WHERE id = ?1")
+        .setParameter(1, Z)
+        .executeUpdate();
 
-    assertThat(search("UX suunnittelija")).containsSubsequence(Y, X);
+    assertThat(search("UX suunnittelija")).containsSubsequence(Z, X, Y);
   }
 
   @Test
