@@ -37,7 +37,7 @@ final class Oauth2CallbackRequestCache implements RequestCache {
   static URI takeCallback(HttpServletRequest request, Oauth2Integration.Result result) {
     var uri = result.appendTo(UriComponentsBuilder.fromPath(callbackPath(request)));
     removeCallback(request);
-    return uri.build().toUri();
+    return uri.build(true).toUri();
   }
 
   @Override
@@ -47,7 +47,7 @@ final class Oauth2CallbackRequestCache implements RequestCache {
         authorized.appendTo(
             ServletUriComponentsBuilder.fromContextPath(request)
                 .replacePath(callbackPath(request)));
-    return new SimpleSavedRequest(uri.toUriString());
+    return new SimpleSavedRequest(uri.build(true).toUriString());
   }
 
   @Override

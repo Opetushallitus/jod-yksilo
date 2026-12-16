@@ -13,6 +13,7 @@ import static fi.okm.jod.yksilo.config.SessionLoginAttribute.CALLBACK;
 import static fi.okm.jod.yksilo.config.SessionLoginAttribute.LANG;
 import static fi.okm.jod.yksilo.config.login.LoginConfig.MPASSID_REGISTRATION_ID;
 
+import fi.okm.jod.yksilo.config.CallbackPath;
 import fi.okm.jod.yksilo.domain.Kieli;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
@@ -55,8 +56,9 @@ class LoginController {
     if (lang != null) {
       request.getSession().setAttribute(LANG.getKey(), lang.toString());
     }
-    if (callback != null && callback.getPath() != null) {
-      request.getSession().setAttribute(CALLBACK.getKey(), callback.normalize().getPath());
+    if (callback != null) {
+      // Relative to the context path, which the redirect strategy adds
+      request.getSession().setAttribute(CALLBACK.getKey(), CallbackPath.of(callback, ""));
     }
 
     if (mpassidProperties.enabled() && MPASSID_REGISTRATION_ID.equals(method)) {
