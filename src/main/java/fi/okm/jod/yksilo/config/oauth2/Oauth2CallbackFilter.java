@@ -9,6 +9,7 @@
 
 package fi.okm.jod.yksilo.config.oauth2;
 
+import fi.okm.jod.yksilo.config.CallbackPath;
 import fi.okm.jod.yksilo.config.SessionLoginAttribute;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -46,7 +47,8 @@ final class Oauth2CallbackFilter extends OncePerRequestFilter {
         && request.getParameter("callback") instanceof String cb
         && request.getSession(false) instanceof HttpSession session) {
       session.setAttribute(
-          SessionLoginAttribute.CALLBACK_FRONTEND.getKey(), URI.create(cb).normalize().getPath());
+          SessionLoginAttribute.CALLBACK_FRONTEND.getKey(),
+          CallbackPath.of(URI.create(cb), request.getContextPath()));
     }
     filterChain.doFilter(request, response);
   }

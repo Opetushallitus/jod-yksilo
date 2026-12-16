@@ -78,7 +78,9 @@ class KoskiOauth2FlowTest {
   private static final String TOKEN_URI = "https://koski.test/omadata-oauth2/token";
   private static final String CONTEXT_PATH = "/yksilo";
   private static final String RESPONSE_URL = "http://localhost/yksilo/oauth2/response/koski";
-  private static final String FRONTEND_PATH = "/yksilo/fi/omat-sivuni/osaamiseni/koulutukseni";
+
+  /* Percent-encoded, since the path must return to the browser exactly as it was sent. */
+  private static final String FRONTEND_PATH = "/yksilo/fi/omat-sivuni/ty%C3%B6%20ja%2Fkoulutus";
 
   @Autowired private MockMvc mockMvc;
   @Autowired private MockRestServiceServer koskiServer;

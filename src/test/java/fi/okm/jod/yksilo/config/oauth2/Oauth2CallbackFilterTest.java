@@ -39,6 +39,19 @@ class Oauth2CallbackFilterTest {
   }
 
   @Test
+  void shouldNotSaveCallback_whenItIsOutsideContextPath() throws Exception {
+    var session = new MockHttpSession();
+    var request = new MockHttpServletRequest("GET", "/yksilo/oauth2/authorization/koski");
+    request.setContextPath("/yksilo");
+    request.setSession(session);
+    request.setParameter("callback", "/other/fi");
+
+    filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+    assertThat(session.getAttribute(CALLBACK_KEY)).isNull();
+  }
+
+  @Test
   void shouldNotSaveCallback_whenRequestIsForAnotherRegistration() throws Exception {
     var session = new MockHttpSession();
     var request = new MockHttpServletRequest("GET", "/yksilo/oauth2/authorization/tmt-haku");
