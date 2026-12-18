@@ -37,6 +37,7 @@ services:
       - "127.0.0.1:8380:8080"
 
   tmt-osaamissuosittelija-api:
+    profiles: [local]
     build:
       dockerfile: Dockerfile.osaamissuosittelija
     ports:

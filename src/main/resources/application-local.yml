@@ -39,3 +39,7 @@ spring:
     aws:
       sqs:
         enabled: false
+  docker:
+    compose:
+      profiles:
+        active: local
