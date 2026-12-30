@@ -47,7 +47,10 @@ spring:
       include-stacktrace: never
       include-exception: false
 server:
-  forward-headers-strategy: none
+  request:
+    header:
+      forwarded:
+        strategy: none
   shutdown: graceful
   tomcat:
     # Longer than the 60 s ALB idle timeout, so the ALB never reuses a connection Tomcat is closing.

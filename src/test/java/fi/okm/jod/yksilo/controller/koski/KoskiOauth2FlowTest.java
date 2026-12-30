@@ -40,6 +40,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.mock.web.MockHttpSession;
@@ -277,8 +278,12 @@ class KoskiOauth2FlowTest {
 
     @Bean
     RestClient.Builder koskiOauth2RestClientBuilder() {
+      var errorHandler = new OAuth2ErrorResponseErrorHandler();
       return RestClient.builder()
-          .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
+          .defaultStatusHandler(
+              HttpStatusCode::isError,
+              (request, response) ->
+                  errorHandler.handleError(request.getURI(), request.getMethod(), response))
           .configureMessageConverters(
               converters ->
                   converters

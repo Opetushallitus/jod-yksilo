@@ -20,6 +20,7 @@ import org.springframework.boot.ssl.pem.PemSslStoreDetails;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
@@ -77,9 +78,13 @@ public class KoskiRestClientConfig {
                     .withSslBundle(koskiSslBundle)
                     .withConnectTimeout(Duration.ofSeconds(10))
                     .withReadTimeout(Duration.ofSeconds(30)));
+    var errorHandler = new OAuth2ErrorResponseErrorHandler();
 
     return builder
         .requestFactory(requestFactory)
-        .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler());
+        .defaultStatusHandler(
+            HttpStatusCode::isError,
+            (request, response) ->
+                errorHandler.handleError(request.getURI(), request.getMethod(), response));
   }
 }

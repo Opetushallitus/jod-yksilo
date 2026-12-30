@@ -23,6 +23,7 @@ import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
@@ -121,11 +122,15 @@ public class TmtSecurityConfig {
                 HttpClientSettings.defaults()
                     .withConnectTimeout(Duration.ofSeconds(5))
                     .withReadTimeout(Duration.ofSeconds(10)));
+    var errorHandler = new OAuth2ErrorResponseErrorHandler();
 
     return builder
         .requestFactory(requestFactory)
         .defaultHeader("KIPA-Subscription-Key", subscriptionKey)
-        .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
+        .defaultStatusHandler(
+            HttpStatusCode::isError,
+            (request, response) ->
+                errorHandler.handleError(request.getURI(), request.getMethod(), response))
         .configureMessageConverters(
             converters ->
                 converters

@@ -23,6 +23,11 @@ spring:
     redis:
       repositories:
         enabled: false
+  docker:
+    compose:
+      start:
+        # By default, nothing is started if any of the services is already running
+        skip: never
   mvc:
     log-resolved-exception: false
   flyway:

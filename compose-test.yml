@@ -8,6 +8,8 @@ services:
     volumes:
       - ./scripts/valkey/valkey.conf:/usr/local/etc/valkey/valkey.conf
     command: valkey-server /usr/local/etc/valkey/valkey.conf
+    labels:
+      org.springframework.boot.service-connection: redis
 
   postgres:
     image: postgres:16-alpine
@@ -18,7 +20,6 @@ services:
     ports:
       - target: 5432
         host_ip: 127.0.0.1
-        published: 45432
     volumes:
       - ./scripts/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d
     labels:
