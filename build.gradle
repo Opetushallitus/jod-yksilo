@@ -1,3 +1,5 @@
+import java.util.concurrent.TimeUnit
+
 buildscript {
   dependencies {
     classpath("org.flywaydb:flyway-database-postgresql:${flywayVersion}")
@@ -84,10 +86,10 @@ dependencies {
   implementation 'io.awspring.cloud:spring-cloud-aws-starter-parameter-store'
   implementation 'io.awspring.cloud:spring-cloud-aws-starter-secrets-manager'
   implementation 'io.awspring.cloud:spring-cloud-aws-starter-sqs'
-  // TODO: drop version requirements when spring-cloud-aws-dependencies brings in >= 5.0.5
+  // TODO: drop version requirements when spring-cloud-aws-dependencies brings in >= 5.1.1
   implementation('org.springframework.cloud:spring-cloud-context') {
     version { require springCloudVersion }
-    because 'vulnerability fix'
+    because 'Spring Boot 4.2 compatibility'
   }
   implementation('org.springframework.cloud:spring-cloud-commons') {
     version { require springCloudVersion }
@@ -205,10 +207,6 @@ jacocoTestReport {
 spotbugs {
   toolVersion = spotbugsVersion
   excludeFilter = file('gradle/config/spotbugs/exclusions.xml')
-  jvmArgs = [
-      '--sun-misc-unsafe-memory-access=allow',
-      '--enable-native-access=ALL-UNNAMED',
-  ]
 }
 
 spotbugsMain {
@@ -275,11 +273,6 @@ openApi {
   apiDocsUrl = "http://localhost:${port}/yksilo/openapi/openapi.json"
   waitTimeInSeconds = 30
   customBootRun {
-    // for netty, see https://github.com/netty/netty/wiki/Java-24-and-sun.misc.Unsafe
-    jvmArgs = [
-        '--sun-misc-unsafe-memory-access=allow',
-        '--enable-native-access=ALL-UNNAMED',
-    ]
     environment = [COMPOSE_PROJECT_NAME: "jod-yksilo-openapi"]
     args = ["--spring.main.lazy-initialization=true",
             "--server.port=${port}",
@@ -335,7 +328,6 @@ tasks.register("generateSchemaDocs", JavaExec) {
   outputs.dir("build/schemaspy")
   args = ['-t', 'pgsql11',
           '-host', '127.0.0.1',
-          '-port', '45432',
           '-db', 'yksilo',
           '-u', 'postgres',
           '-p', 'postgres',
@@ -348,6 +340,7 @@ tasks.register("generateSchemaDocs", JavaExec) {
   doFirst {
     def port = new ServerSocket(0).withCloseable { socket -> socket.getLocalPort() }
     def builder = new ProcessBuilder(javaLauncher.get().executablePath.toString(),
+        "--enable-native-access=ALL-UNNAMED",
         "-cp",
         bootRun.classpath.asPath,
         bootRun.mainClass.get(),
@@ -360,11 +353,45 @@ tasks.register("generateSchemaDocs", JavaExec) {
         .redirectOutput(file("build/tmp/application-output.log"))
     builder.environment().put("COMPOSE_PROJECT_NAME", "jod-yksilo-schema")
     ext.process = builder.start()
-    sleep(20000)
+
+    // The application is ready only after the database migrations have completed
+    def readiness = new URI("http://localhost:${port}/yksilo/actuator/health/readiness").toURL()
+    def isReady = {
+      try {
+        def connection = readiness.openConnection()
+        connection.connectTimeout = 1000
+        connection.readTimeout = 5000
+        connection.responseCode == 200
+      } catch (IOException ignored) {
+        false
+      }
+    }
+    def deadline = System.currentTimeMillis() + 60_000
+    while (!isReady()) {
+      if (!ext.process.alive || System.currentTimeMillis() > deadline) {
+        throw new GradleException("Application failed to start, see build/tmp/application-*.log")
+      }
+      sleep(500)
+    }
+
+    def database = ["docker", "compose", "-p", "jod-yksilo-schema", "-f", "${projectDir}/compose-test.yml",
+                    "port", "postgres", "5432"]*.toString().execute().text.trim()
+    args '-port', database.split(':').last()
   }
   dependsOn tasks.resolveMainClassName, tasks.compileJava
+  finalizedBy 'stopSchemaDocsApplication'
+}
+
+// A finalizer runs even if generating the docs fails
+tasks.register('stopSchemaDocsApplication') {
   doLast {
-    ext.process.destroy()
+    def docsTask = tasks.generateSchemaDocs
+    if (docsTask.ext.has('process')) {
+      docsTask.ext.process.destroy()
+      if (!docsTask.ext.process.waitFor(30, TimeUnit.SECONDS)) {
+        docsTask.ext.process.destroyForcibly()
+      }
+    }
   }
 }
 
@@ -396,8 +423,8 @@ tasks.register('validateFlywayMigrationNames') {
   }
 }
 
-// suppress warnings due to Netty
-// see https://github.com/netty/netty/wiki/Java-24-and-sun.misc.Unsafe
+// Netty needs native access
+// see https://github.com/netty/netty/wiki/Java-24-and-sun.misc.Unsafe#netty-42-and-unsafe
 
 tasks.withType(Test).configureEach {
   maxHeapSize = "1g"
@@ -410,16 +437,12 @@ tasks.withType(Test).configureEach {
   }
   jvmArgs += [
       "-javaagent:${configurations.mockitoAgent.asPath}",
-      '--sun-misc-unsafe-memory-access=allow',
       '--enable-native-access=ALL-UNNAMED',
   ]
 }
 
 tasks.withType(JavaExec).configureEach {
-  jvmArgs += [
-      '--sun-misc-unsafe-memory-access=allow',
-      '--enable-native-access=ALL-UNNAMED',
-  ]
+  jvmArgs += ['--enable-native-access=ALL-UNNAMED']
 }
 
 check.dependsOn validateFlywayMigrationNames

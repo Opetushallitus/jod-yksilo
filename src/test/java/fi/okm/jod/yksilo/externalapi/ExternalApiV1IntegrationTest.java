@@ -20,23 +20,18 @@ import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
 @SqlConfig(separator = ";;;")
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 class ExternalApiV1IntegrationTest extends IntegrationTest {
 
-  @Autowired private TestRestTemplate testRestTemplate;
+  @Autowired private RestTestClient restTestClient;
 
   @Value("${jod.external-api.apiKey}")
   private String apiKey;
@@ -57,14 +52,17 @@ class ExternalApiV1IntegrationTest extends IntegrationTest {
             .encode()
             .toUriString();
 
-    final ResponseEntity<SivuDto<ExtProfiiliDto>> response =
-        this.testRestTemplate.exchange(
-            profiilitUrlWithParams,
-            HttpMethod.GET,
-            new HttpEntity<>(headersWithAuthentication()),
-            new ParameterizedTypeReference<>() {});
-    assertEquals(HttpStatusCode.valueOf(200), response.getStatusCode());
-    final SivuDto<ExtProfiiliDto> profiiliSivu = response.getBody();
+    final SivuDto<ExtProfiiliDto> profiiliSivu =
+        restTestClient
+            .get()
+            .uri(profiilitUrlWithParams)
+            .header(ExtApiKeyFilter.API_KEY_HEADER_NAME, apiKey)
+            .exchange()
+            .expectStatus()
+            .isOk()
+            .expectBody(new ParameterizedTypeReference<SivuDto<ExtProfiiliDto>>() {})
+            .returnResult()
+            .getResponseBody();
     final ExtProfiiliDto testProfile = profiiliSivu.sisalto().getFirst();
     // check that collections contain members that add_10_yksiloa.sql added
     assertEquals(10, profiiliSivu.maara());
@@ -83,13 +81,13 @@ class ExternalApiV1IntegrationTest extends IntegrationTest {
             .queryParam("koko", "5000")
             .encode()
             .toUriString();
-    final ResponseEntity<String> response =
-        this.testRestTemplate.exchange(
-            profiilitUrlWithParams,
-            HttpMethod.GET,
-            new HttpEntity<>(headersWithAuthentication()),
-            String.class);
-    assertEquals(HttpStatusCode.valueOf(400), response.getStatusCode());
+    restTestClient
+        .get()
+        .uri(profiilitUrlWithParams)
+        .header(ExtApiKeyFilter.API_KEY_HEADER_NAME, apiKey)
+        .exchange()
+        .expectStatus()
+        .isBadRequest();
   }
 
   @Sql(
@@ -107,18 +105,6 @@ class ExternalApiV1IntegrationTest extends IntegrationTest {
             .encode()
             .toUriString();
 
-    final ResponseEntity<String> response =
-        this.testRestTemplate.exchange(
-            profiilitUrlWithParams,
-            HttpMethod.GET,
-            new HttpEntity<>(new HttpHeaders()),
-            String.class);
-    assertEquals(HttpStatusCode.valueOf(403), response.getStatusCode());
-  }
-
-  private HttpHeaders headersWithAuthentication() {
-    HttpHeaders httpHeaders = new HttpHeaders();
-    httpHeaders.add(ExtApiKeyFilter.API_KEY_HEADER_NAME, this.apiKey);
-    return httpHeaders;
+    restTestClient.get().uri(profiilitUrlWithParams).exchange().expectStatus().isForbidden();
   }
 }

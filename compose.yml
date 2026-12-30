@@ -2,10 +2,13 @@ services:
   valkey:
     image: valkey/valkey:9-alpine
     ports:
-      - "127.0.0.1:6379:6379"
+      - target: 6379
+        host_ip: 127.0.0.1
     volumes:
       - ./scripts/valkey/valkey.conf:/usr/local/etc/valkey/valkey.conf
     command: valkey-server /usr/local/etc/valkey/valkey.conf
+    labels:
+      org.springframework.boot.service-connection: redis
 
   postgres:
     image: postgres:16-alpine
